@@ -3237,8 +3237,7 @@ sap.ui.define([
 			// this.lastSuccessRun = new Date();
 			var payData = this.AppModel.getProperty("/cwsRequest/createCWSRequest/wbsList");
 			payData = (payData && payData instanceof Array) ? payData : [];
-			var oValue = 100,
-				divide = key !== "RE" ? payData.length + 1 : payData.length;
+			var oValue = 100;
 			if (key !== "RE") {
 				payData.push({
 					"WBS": "",
@@ -3248,11 +3247,16 @@ sap.ui.define([
 				});
 			}
 
-			if (payData.length > 0) {
-				var iEqualValue = Math.floor(oValue / divide);
-				var remainder = oValue % divide;
-				for (var i = 0; i < payData.length; i++) {
-					payData[i].VALUE = (i === payData.length - 1) ? (iEqualValue + remainder) : iEqualValue;
+			// Split 100% over the visible rows only: soft-deleted rows (IS_DELETED = "Y") are hidden
+			// and must keep their stored value out of the total.
+			var aActive = payData.filter(function (obj) {
+				return obj.IS_DELETED !== "Y";
+			});
+			if (aActive.length > 0) {
+				var iEqualValue = Math.floor(oValue / aActive.length);
+				var remainder = oValue % aActive.length;
+				for (var i = 0; i < aActive.length; i++) {
+					aActive[i].VALUE = (i === aActive.length - 1) ? (iEqualValue + remainder) : iEqualValue;
 				}
 			}
 			this.AppModel.setProperty("/cwsRequest/createCWSRequest/wbsList", payData);
@@ -3262,7 +3266,20 @@ sap.ui.define([
 		onPressDeleteWbsEntry: function (oEvent) {
 			this.lastSuccessRun = new Date();
 			var payData = this.AppModel.getProperty("/cwsRequest/createCWSRequest/wbsList");
-			var sRemoveRecordIndex = (payData.length) ? (payData.length - 1) : 0;
+			// Remove the last visible row. After a reload wbsList also holds soft-deleted rows
+			// (IS_DELETED = "Y") that are hidden, so the last array entry may not be on screen.
+			var sRemoveRecordIndex = -1,
+				iActiveCount = 0;
+			for (var i = 0; i < payData.length; i++) {
+				if (payData[i].IS_DELETED !== "Y") {
+					sRemoveRecordIndex = i;
+					iActiveCount++;
+				}
+			}
+			// Keep at least one visible WBS row.
+			if (iActiveCount <= 1) {
+				return;
+			}
 			payData[sRemoveRecordIndex].IS_DELETED = "Y";
 			if (payData[sRemoveRecordIndex].WBS !== "") {
 				this.AppModel.getProperty("/oWBSDeletion").push(payData[sRemoveRecordIndex]);

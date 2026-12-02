@@ -424,7 +424,9 @@ sap.ui.define([
 					};
 
 				jQuery.sap.each(data, function (p, element) {
-					if (element.VALUE) {
+					// Rows removed from the request stay in wbsList with IS_DELETED = "Y" once it is
+					// reloaded from the backend (soft delete); they are hidden and must not count.
+					if (element.VALUE && element.IS_DELETED !== "Y") {
 						oCount += Number(element.VALUE);
 					}
 				}.bind(this));
