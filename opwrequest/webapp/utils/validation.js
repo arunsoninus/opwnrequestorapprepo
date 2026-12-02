@@ -428,7 +428,9 @@ sap.ui.define([
 						oCount += Number(element.VALUE);
 					}
 				}.bind(this));
-				if (oCount !== 100) {
+				// Compare in hundredths: a float sum such as 12.45 + 28.73 + 15.62 + 24.18 + 19.02
+				// evaluates to 99.99999999999999, not 100.
+				if (Math.round(oCount * 100) !== 10000) {
 					messageElement.counter += 1;
 				}
 

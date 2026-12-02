@@ -3932,30 +3932,33 @@ sap.ui.define([
 			this.lastSuccessRun = new Date();
 			var oInput = oEvent.getSource();
 			var iValue = parseFloat(oInput.getValue());
-			var oIndex = oEvent.getSource().getId().slice(-1);
-			oIndex = Number(oIndex);
-			var iTotal = 0;
+			var oIndex = Number(oInput.getId().slice(-1));
 			var oData = this.AppModel.getProperty("/cwsRequest/createCWSRequest/wbsList");
 
-			$.each(oData, function (idx, obj) {
-				iTotal += obj.VALUE;
-			});
-
 			if (oData.length === 1) {
-				oInput.setValue(parseFloat(oInput.getValue()));
-			} else {
-				var iRemaining = 100 - parseFloat(oInput.getValue());
-				var iEqualValue = Math.floor(iRemaining / (oData.length - 1));
-				var remainder = iRemaining % (oData.length - 1);
-
-				$.each(oData, function (idx, obj) {
-					if (oIndex === idx) {
-						obj.VALUE = parseFloat(oInput.getValue());
-					} else {
-						obj.VALUE = (idx === oData.length - 1) ? (remainder + iEqualValue) : iEqualValue;
-					}
-				});
+				oInput.setValue(iValue);
+				return;
 			}
+
+			// Split the remainder in whole hundredths so every share has at most 2 decimals
+			// and the shares add up to exactly 100. Leftover hundredths go to the last row
+			// that was not edited.
+			var iEditedCents = Math.round(iValue * 100);
+			var iRemainingCents = 10000 - iEditedCents;
+			var iOtherCount = oData.length - 1;
+			var iShareCents = Math.floor(iRemainingCents / iOtherCount);
+			var iLeftoverCents = iRemainingCents - (iShareCents * iOtherCount);
+			var iLastOtherIdx = (oIndex === oData.length - 1) ? oData.length - 2 : oData.length - 1;
+
+			$.each(oData, function (idx, obj) {
+				if (idx === oIndex) {
+					obj.VALUE = iEditedCents / 100;
+				} else if (idx === iLastOtherIdx) {
+					obj.VALUE = (iShareCents + iLeftoverCents) / 100;
+				} else {
+					obj.VALUE = iShareCents / 100;
+				}
+			});
 		},
 
 		onPressRequestHistory: function (oEvent) {
